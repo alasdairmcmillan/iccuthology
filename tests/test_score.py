@@ -575,6 +575,19 @@ def test_track_status_strips_source_kind_prefix():
     assert status_fields("mcp:claude-opus")["status"] == "active"
 
 
+def test_retired_tracks_are_distinct_from_eliminated():
+    from phishpred.tracks import ELIMINATED, RETIRED, status_fields
+
+    for label in ("gemini-flash", "gemini-pro"):
+        fields = status_fields(f"mcp:{label}")
+        assert fields["status"] == "retired"
+        assert fields["retired_at"] == "2027-01-01"
+        assert fields["retired_reason"]
+        assert "eliminated_at" not in fields
+    assert status_fields("mcp:gemini-neon") == {"status": "active"}
+    assert not ELIMINATED.keys() & RETIRED.keys()
+
+
 def test_build_scoreboard_vs_heuristic_omitted_when_no_paired_shows():
     # mcp:agent is scored on a show where the heuristic is absent -> no pairing.
     sc = {
