@@ -245,8 +245,10 @@ export interface ScoreboardModelVsHeuristic {
  *  its record is frozen for reference -- the bar is BOTH a really poor scored
  *  record AND failure to produce genuinely reasoned per-show setlists, so a
  *  track that merely loses to the baseline stays active. Absent on artifacts
- *  published before the field existed; api.ts defaults those to "active". */
-export type ScoreboardModelStatus = "active" | "eliminated";
+ *  published before the field existed; api.ts defaults those to "active".
+ *  "retired" is the neutral counterpart: the track ended (e.g. superseded)
+ *  without meeting that bar. */
+export type ScoreboardModelStatus = "active" | "eliminated" | "retired";
 export interface ScoreboardModel {
   kind: "statistical" | "llm" | "mcp";
   status?: ScoreboardModelStatus;
@@ -254,6 +256,9 @@ export interface ScoreboardModel {
   eliminated_at?: string;
   /** One-line public explanation, present only when status is "eliminated". */
   eliminated_reason?: string;
+  /** Same pair, present only when status is "retired". */
+  retired_at?: string;
+  retired_reason?: string;
   n_shows: number;
   hit_rate_top20: number;
   recall: number;

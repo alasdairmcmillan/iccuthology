@@ -1359,6 +1359,11 @@ a:hover {
   vertical-align: middle;
   white-space: nowrap;
 }
+.mcard-eliminated-tag.retired,
+.standings-eliminated-tag.retired {
+  border-color: currentColor;
+  color: inherit;
+}
 /* The board's tag opens a popover; show it is interactive. */
 .mcard-eliminated-tag {
   cursor: pointer;

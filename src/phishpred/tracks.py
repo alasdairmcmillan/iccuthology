@@ -5,8 +5,8 @@ in any scorecard becomes an entry — so there is no roster to remove a track
 from. Retiring one is therefore a *status*, not a deletion: the scored record
 stays exactly where it is and gains a marker explaining why it stopped.
 
-This module is that marker's only source of truth. Editing ``ELIMINATED`` here
-is the whole operation; ``build_scoreboard`` stamps the fields onto each model
+This module is that marker's only source of truth. Editing ``ELIMINATED`` or
+``RETIRED`` here is the whole operation; ``build_scoreboard`` stamps the fields onto each model
 entry and the UI renders them.
 
 Elimination bar (deliberately high — two conditions, BOTH required):
@@ -51,6 +51,21 @@ ELIMINATED: dict[str, dict[str, str]] = {
 }
 
 
+# label -> {"at", "reason"}, same shape as ELIMINATED. RETIRED is a neutral
+# lifecycle end (e.g. superseded by a newer model's track): no claim that the
+# track met the elimination bar above.
+RETIRED: dict[str, dict[str, str]] = {
+    "gemini-flash": {
+        "at": "2027-01-01",
+        "reason": "Retired in favor of the gemini-neon track. Not a performance elimination.",
+    },
+    "gemini-pro": {
+        "at": "2027-01-01",
+        "reason": "Retired in favor of the gemini-neon track. Not a performance elimination.",
+    },
+}
+
+
 def bare_label(model_key: str) -> str:
     """``mcp:claude-haiku`` -> ``claude-haiku``; unprefixed keys pass through."""
     for prefix in _KEY_PREFIXES:
@@ -67,11 +82,13 @@ def status_fields(model_key: str) -> dict[str, Any]:
     (``web/src/api.ts`` still defaults absent -> active for already-published
     artifacts, which cannot be rewritten retroactively).
     """
-    entry = ELIMINATED.get(bare_label(model_key))
-    if entry is None:
-        return {"status": "active"}
-    return {
-        "status": "eliminated",
-        "eliminated_at": entry["at"],
-        "eliminated_reason": entry["reason"],
-    }
+    label = bare_label(model_key)
+    for status, registry in (("eliminated", ELIMINATED), ("retired", RETIRED)):
+        entry = registry.get(label)
+        if entry is not None:
+            return {
+                "status": status,
+                f"{status}_at": entry["at"],
+                f"{status}_reason": entry["reason"],
+            }
+    return {"status": "active"}

@@ -3,6 +3,7 @@ import { fetchScoreboard } from "../api";
 import type { Scoreboard, ScoreboardModel } from "../types";
 import { modelDisplayName, pct1 } from "../lib/format";
 import { METRIC_TIPS, hitRateTip } from "../lib/metricTips";
+import { isInactive } from "../lib/trackStatus";
 import StatPopover from "./StatPopover";
 
 type Metric = "weighted" | "setlist" | "hit20";
@@ -18,10 +19,6 @@ const PANEL_METRICS: { id: Metric; label: string; footLabel: string; tip: string
 interface ModelStandingsPanelProps {
   onOpenScorecards: () => void;
 }
-
-/** Absent status means a pre-field artifact (api.ts defaults those to
- *  "active"), so only an explicit value counts as retired. */
-const isEliminated = (m: ScoreboardModel): boolean => m.status === "eliminated";
 
 // Setlist metrics only exist for sources that submitted an ordered call
 // (§8) — heuristic and any model that hasn't yet does not, and sorts last.
@@ -62,8 +59,8 @@ export default function ModelStandingsPanel({ onOpenScorecards }: ModelStandings
         .map(([key, m]) => ({ key, m, value: metricValue(m, metric) }))
         .sort((a, b) => {
           // Retired tracks sink below the live field, matching StandingsBoard.
-          const ea = isEliminated(a.m) ? 1 : 0;
-          const eb = isEliminated(b.m) ? 1 : 0;
+          const ea = isInactive(a.m) ? 1 : 0;
+          const eb = isInactive(b.m) ? 1 : 0;
           if (ea !== eb) return ea - eb;
           if (a.value === null && b.value === null) return 0;
           if (a.value === null) return 1; // missing metric always last
@@ -101,7 +98,7 @@ export default function ModelStandingsPanel({ onOpenScorecards }: ModelStandings
         <div className="standings-panel-list">
           {ranked.map(({ key, m, value }, i) => (
             <div
-              className={"standings-panel-row" + (isEliminated(m) ? " eliminated" : "")}
+              className={"standings-panel-row" + (isInactive(m) ? " eliminated" : "")}
               key={key}
             >
               <span className={"standings-rank" + (i === 0 && value !== null ? " lead" : "")}>
@@ -112,9 +109,13 @@ export default function ModelStandingsPanel({ onOpenScorecards }: ModelStandings
                   {modelDisplayName(key)}
                   {/* Compact marker only — the reason lives in the full
                       standings board's popover, which this panel links to. */}
-                  {isEliminated(m) ? (
+                  {m.status === "eliminated" ? (
                     <span className="standings-eliminated-tag" title="Eliminated — see full standings">
                       OUT
+                    </span>
+                  ) : m.status === "retired" ? (
+                    <span className="standings-eliminated-tag retired" title="Retired — see full standings">
+                      RETIRED
                     </span>
                   ) : null}
                 </span>

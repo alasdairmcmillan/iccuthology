@@ -2,6 +2,7 @@
 under tests/fixtures/ that mirror the real phish.net v5 payload shapes."""
 from __future__ import annotations
 
+import datetime
 import json
 from pathlib import Path
 
@@ -275,6 +276,37 @@ def test_refresh_persists_forced_exclusion_across_untouched_years(tmp_path, conn
     # must not lose the previously-observed forced exclusion for show 1005.
     refresh(conn, client)
     assert conn.execute("SELECT exclude FROM shows WHERE showid=1005").fetchone()["exclude"] == 1
+
+
+@pytest.mark.parametrize(
+    "today, expect_prior_year",
+    [((2027, 1, 1), True), ((2027, 1, 20), True), ((2027, 6, 1), False)],
+)
+def test_refresh_pulls_prior_year_just_after_new_year(
+    tmp_path, conn, monkeypatch, today, expect_prior_year
+):
+    """A 12/31 setlist posts after midnight, so the first refreshes of January
+    must still pull the old year even though last_refresh is already past it."""
+    handler, calls = make_handler()
+    client = make_client(tmp_path, handler)
+    full_ingest(conn, client, start_year=2025, end_year=2025, force=False)
+    conn.execute(
+        "UPDATE meta SET value = '2027-01-01T10:00:00+00:00' WHERE key = 'last_refresh'"
+    )
+    conn.commit()
+
+    class FakeDate(datetime.date):
+        @classmethod
+        def today(cls):
+            return cls(*today)
+
+    monkeypatch.setattr("phishpred.ingest.datetime.date", FakeDate)
+    calls.clear()
+    refresh(conn, client)
+
+    assert "/v5/shows/showyear/2027.json" in calls
+    assert ("/v5/setlists/showyear/2026.json" in calls
+            or "/v5/shows/showyear/2026.json" in calls) is expect_prior_year
 
 
 # -- first_key helper (used for tour_name/tourname, tourid/tour_id, etc.) ----

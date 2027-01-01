@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { ScoreboardModel } from "../types";
 import { modelDisplayName, pct1 } from "../lib/format";
 import { METRIC_TIPS, formatSignedPct, hitRateTip } from "../lib/metricTips";
+import { isInactive } from "../lib/trackStatus";
 import StatPopover from "./StatPopover";
 
 // One scoreboard metric: how to read it off a model, format it, and whether
@@ -64,13 +65,18 @@ function MetricTip({ def }: { def: MetricDef }) {
   );
 }
 
-/** ELIMINATED marker: the tag plus why and when, in the same popover
+/** ELIMINATED / RETIRED marker: the tag plus why and when, in the same popover
  *  affordance the metric labels use. The reason ships in the scoreboard
  *  artifact (phishpred.tracks), not hardcoded here. */
-function EliminatedBadge({ model }: { model: ScoreboardModel }) {
-  const reason = model.eliminated_reason;
-  const at = model.eliminated_at;
-  const tag = <span className="mcard-eliminated-tag">ELIMINATED</span>;
+function InactiveBadge({ model }: { model: ScoreboardModel }) {
+  const retired = model.status === "retired";
+  const reason = retired ? model.retired_reason : model.eliminated_reason;
+  const at = retired ? model.retired_at : model.eliminated_at;
+  const tag = (
+    <span className={"mcard-eliminated-tag" + (retired ? " retired" : "")}>
+      {retired ? "RETIRED" : "ELIMINATED"}
+    </span>
+  );
   if (!reason && !at) return tag;
   return (
     <StatPopover trigger={tag}>
@@ -83,10 +89,6 @@ function EliminatedBadge({ model }: { model: ScoreboardModel }) {
 interface StandingsBoardProps {
   models: Record<string, ScoreboardModel>;
 }
-
-/** Absent status means an artifact published before the field existed; api.ts
- *  defaults those to "active", so treat only an explicit value as retired. */
-const isEliminated = (m: ScoreboardModel): boolean => m.status === "eliminated";
 
 /** Past-scorecards standings: a sort-chip row plus one expandable card per
  *  model (rank / name / headline metric, tap for the full breakdown) —
@@ -122,8 +124,8 @@ export default function StandingsBoard({ models }: StandingsBoardProps) {
       // Retired tracks sink below every active one whatever the metric — they
       // are no longer competing, so ranking them among the live field reads as
       // a standing rather than a record.
-      const ea = isEliminated(a) ? 1 : 0;
-      const eb = isEliminated(b) ? 1 : 0;
+      const ea = isInactive(a) ? 1 : 0;
+      const eb = isInactive(b) ? 1 : 0;
       if (ea !== eb) return ea - eb;
       const va = activeDef.value(a);
       const vb = activeDef.value(b);
@@ -140,14 +142,14 @@ export default function StandingsBoard({ models }: StandingsBoardProps) {
     const best = new Map<string, number>();
     for (const def of METRICS) {
       if (!def.best) continue;
-      // Eliminated tracks are excluded from the ◆ lead mark. Brier in
+      // Inactive tracks are excluded from the ◆ lead mark. Brier in
       // particular rewards timidity — claude-haiku holds the lowest Brier of
       // every model (0.1384, under the heuristic) purely because its lists
       // under-summed, one show as low as 2.81. Letting a retired track wear
       // the lead mark on an artifact of its own bad calibration is worse than
       // showing no mark at all.
       const vals = Object.values(models)
-        .filter((m) => !isEliminated(m))
+        .filter((m) => !isInactive(m))
         .map((m) => def.value(m))
         .filter((v): v is number => v !== null);
       if (vals.length < 2) continue;
@@ -206,7 +208,7 @@ export default function StandingsBoard({ models }: StandingsBoardProps) {
         {ranked.map(([key, m], i) => {
           const open = expanded.has(key);
           const hv = activeDef.value(m);
-          const gone = isEliminated(m);
+          const gone = isInactive(m);
           return (
             <div className={"mcard" + (open ? " open" : "") + (gone ? " eliminated" : "")} key={key}>
               <button
@@ -221,7 +223,7 @@ export default function StandingsBoard({ models }: StandingsBoardProps) {
                 <span className="mcard-id">
                   <span className="mcard-name">
                     {modelDisplayName(key)}
-                    {gone ? <EliminatedBadge model={m} /> : null}
+                    {gone ? <InactiveBadge model={m} /> : null}
                   </span>
                   <span className="mcard-kind">
                     {m.kind} · {m.n_shows} {m.n_shows === 1 ? "show" : "shows"}

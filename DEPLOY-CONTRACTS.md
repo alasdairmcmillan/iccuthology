@@ -580,7 +580,7 @@ slop, documented here so nobody litigates it later.
     "heuristic": {"kind": "statistical", "n_shows": 3, "hit_rate_top20": 0.55,
                   "recall": 0.41, "brier": 0.09, "log_loss": 0.29,
                   "avg_n_rows": 37.5,                // mean shortlist length over scored shows
-                  "status": "active",                // "active" | "eliminated" — see below
+                  "status": "active",                // "active" | "eliminated" | "retired" — see below
 
                   "setlist": {                       // absent when no setlist-scored shows
                     "n_shows": 2, "hit_rate": 0.44, "placed_rate": 0.61,
@@ -622,6 +622,11 @@ addressable exactly as before.
 absence as meaningful. Artifacts published before the field existed do lack it
 and cannot be rewritten retroactively; `web/src/api.ts` defaults those to
 `"active"` on ingest, alongside the other legacy normalizations.
+
+`"retired"` (with `retired_at` / `retired_reason`, from `tracks.RETIRED`) is the
+neutral counterpart: the track ended, for example because a newer model's track
+superseded it, without meeting the elimination bar. The UI sorts and dims it the
+same way, excludes it from the ◆ mark, and tags it `RETIRED`.
 
 The bar for elimination is deliberately high and **conjunctive** — a track must
 BOTH (1) perform really poorly against the statistical baseline on its scored

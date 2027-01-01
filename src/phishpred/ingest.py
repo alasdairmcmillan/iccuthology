@@ -442,6 +442,11 @@ def _finalize(
     return stats
 
 
+# Late-posted setlists and corrections are picked up for at least this long
+# across a year boundary (within a year, refresh re-pulls the whole year).
+REFRESH_LOOKBACK_DAYS = 30
+
+
 # -- public entry points -------------------------------------------------
 
 
@@ -470,7 +475,11 @@ def full_ingest(
 def refresh(conn: sqlite3.Connection, client: PhishNetClient) -> IngestStats:
     stats = IngestStats()
     today = datetime.date.today()
-    years_to_pull = {today.year}
+    # The lookback year keeps a New Year's refresh from stranding the 12/31
+    # setlist: it posts after midnight, when "current year" has already moved
+    # on and that show is no longer newer than last_refresh.
+    lookback = today - datetime.timedelta(days=REFRESH_LOOKBACK_DAYS)
+    years_to_pull = {today.year, lookback.year}
 
     row = conn.execute("SELECT value FROM meta WHERE key = 'last_refresh'").fetchone()
     indexed_shows = conn.execute(
